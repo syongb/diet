@@ -124,7 +124,9 @@
 
             <!-- Guidance Callout -->
             <div id="guide-callout" class="p-4 rounded-2xl mb-8 flex gap-3 items-start border bg-indigo-50 border-indigo-100 text-indigo-900">
-                <i data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5 text-indigo-500"></i>
+                <div id="guide-icon-wrapper" class="shrink-0 mt-0.5 text-indigo-500">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                </div>
                 <div>
                     <p class="text-sm font-bold mb-1">AI 페이스메이커 가이드</p>
                     <p id="guide-text" class="text-sm">데이터를 분석 중입니다...</p>
@@ -435,6 +437,7 @@
             metricOut: document.getElementById('metric-out'),
             metricOutDetail: document.getElementById('metric-out-detail'),
             guideCallout: document.getElementById('guide-callout'),
+            guideIconWrapper: document.getElementById('guide-icon-wrapper'),
             guideText: document.getElementById('guide-text'),
             timelineCount: document.getElementById('timeline-count'),
             timelineContainer: document.getElementById('timeline-container'),
@@ -496,11 +499,11 @@
             // Guidance
             if (stats.recommendedDinner > 0) {
                 DOM.guideCallout.className = "p-4 rounded-2xl mb-8 flex gap-3 items-start border bg-indigo-50 border-indigo-100 text-indigo-900";
-                DOM.guideCallout.querySelector('i').className = "w-5 h-5 shrink-0 mt-0.5 text-indigo-500";
+                DOM.guideIconWrapper.className = "shrink-0 mt-0.5 text-indigo-500";
                 DOM.guideText.innerHTML = `선생님, 오늘 저녁은 <b>${stats.recommendedDinner} kcal 이하</b>로 드시는 것을 추천해요!`;
             } else {
                 DOM.guideCallout.className = "p-4 rounded-2xl mb-8 flex gap-3 items-start border bg-gray-100 border-gray-200 text-gray-700";
-                DOM.guideCallout.querySelector('i').className = "w-5 h-5 shrink-0 mt-0.5 text-gray-500";
+                DOM.guideIconWrapper.className = "shrink-0 mt-0.5 text-gray-500";
                 DOM.guideText.textContent = `오늘 목표 적자를 이미 달성하거나 초과했습니다! 저녁은 가벼운 단백질/수분 위주로 드세요.`;
             }
 
