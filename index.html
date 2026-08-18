@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PaceMaker Diet</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* Custom Scrollbar for Timeline */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+        
+        /* Disable text selection on interactive elements */
+        .no-select {
+            -webkit-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* Safe area padding for mobile */
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom, 20px);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans h-screen sm:h-auto sm:min-h-screen sm:py-8 flex justify-center overflow-hidden">
+
+    <div class="w-full max-w-md mx-auto bg-white shadow-sm sm:shadow-xl sm:rounded-3xl relative flex flex-col h-full sm:h-[90vh] overflow-hidden">
+        
+        <!-- Header -->
+        <header class="flex-none px-5 pt-6 pb-4 border-b border-gray-100 flex justify-between items-start bg-white z-10">
+            <div>
+                <h1 class="text-2xl font-extrabold tracking-tight text-gray-900 flex items-center gap-2">
+                    PaceMaker
+                    <span id="api-indicator" class="w-2 h-2 rounded-full bg-orange-400 shadow-sm" title="AI API 상태"></span>
+                </h1>
+                <p id="header-date" class="text-sm text-gray-500 font-medium mt-1">--월 --일 (-)</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="openModal('calendar-modal')" class="p-2 bg-gray-50 rounded-full hover:bg-gray-100 text-gray-600 transition" title="월간 달력">
+                    <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                </button>
+                <button onclick="openModal('settings-modal')" class="p-2 bg-gray-50 rounded-full hover:bg-gray-100 text-gray-600 transition" title="설정">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+                <button onclick="handleOpenDailyModal()" class="p-2 bg-gray-900 text-white rounded-full hover:bg-gray-800 transition shadow-md" title="오늘 하루 리포트">
+                    <i data-lucide="flag" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Mode Toggle -->
+        <div class="flex-none px-5 py-4 bg-white">
+            <div class="flex bg-gray-100 p-1 rounded-xl" id="mode-toggle-container">
+                <button onclick="setMode('workday')" id="btn-mode-workday" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all bg-white shadow-sm text-blue-600">
+                    🏫 평일 출근
+                </button>
+                <button onclick="setMode('weekend')" id="btn-mode-weekend" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-gray-500">
+                    🏠 휴일/주말
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content (Scrollable) -->
+        <main class="flex-1 overflow-y-auto px-5 pb-6" id="main-scroll-area">
+            
+            <!-- Deficit Display -->
+            <div class="text-center py-4">
+                <h2 class="text-sm font-medium text-gray-500 mb-1">현재 칼로리 적자 (Deficit)</h2>
+                <div id="metric-deficit" class="text-5xl font-black tracking-tighter flex items-center justify-center gap-2 text-green-500">
+                    0<span class="text-2xl font-bold">kcal</span>
+                </div>
+                
+                <!-- Balance Bar -->
+                <div class="mt-6 px-4">
+                    <div class="h-3 w-full bg-gray-200 rounded-full overflow-hidden relative flex" id="balance-bar-container">
+                        <div class="absolute top-0 bottom-0 w-0.5 bg-black z-10" style="left: 50%;"></div>
+                        <div id="balance-bar-fill" class="h-full bg-green-500 rounded-r-full absolute right-1/2 left-auto transition-all duration-500" style="width: 0%;"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-400 font-medium mt-2">
+                        <span>적자 부족 (과식)</span>
+                        <span>0</span>
+                        <span>적자 달성 (감량)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2 Metrics Cards -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-orange-50 p-4 rounded-2xl border border-orange-100 flex flex-col justify-between">
+                    <div class="flex items-center text-orange-600 mb-2">
+                        <i data-lucide="utensils" class="w-4 h-4 mr-1"></i>
+                        <span class="text-sm font-bold">섭취 (In)</span>
+                    </div>
+                    <div class="text-2xl font-extrabold text-orange-700">
+                        <span id="metric-in">0</span><span class="text-sm font-medium ml-1 text-orange-500">kcal</span>
+                    </div>
+                </div>
+                <div class="bg-blue-50 p-4 rounded-2xl border border-blue-100 flex flex-col justify-between">
+                    <div class="flex items-center text-blue-600 mb-2">
+                        <i data-lucide="activity" class="w-4 h-4 mr-1"></i>
+                        <span class="text-sm font-bold">소모 (Out)</span>
+                    </div>
+                    <div class="text-2xl font-extrabold text-blue-700">
+                        <span id="metric-out">0</span><span class="text-sm font-medium ml-1 text-blue-500">kcal</span>
+                    </div>
+                    <div id="metric-out-detail" class="text-xs text-blue-500 mt-1">기본 0 + 운동 0</div>
+                </div>
+            </div>
+
+            <!-- Guidance Callout -->
+            <div id="guide-callout" class="p-4 rounded-2xl mb-8 flex gap-3 items-start border bg-indigo-50 border-indigo-100 text-indigo-900">
+                <i data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5 text-indigo-500"></i>
+                <div>
+                    <p class="text-sm font-bold mb-1">AI 페이스메이커 가이드</p>
+                    <p id="guide-text" class="text-sm">데이터를 분석 중입니다...</p>
+                </div>
+            </div>
+
+            <!-- Timeline -->
+            <div>
+                <h3 class="text-lg font-bold mb-4 flex items-center">
+                    오늘의 타임라인
+                    <span id="timeline-count" class="ml-2 bg-gray-100 text-gray-600 text-xs py-0.5 px-2 rounded-full">0</span>
+                </h3>
+                
+                <div id="timeline-container" class="space-y-3 pb-2">
+                    <!-- Dynamic Items inject here -->
+                </div>
+                <!-- Dummy element to scroll to bottom -->
+                <div id="timeline-bottom"></div>
+            </div>
+        </main>
+
+        <!-- Bottom Section -->
+        <div class="flex-none bg-white border-t border-gray-100 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.05)] pb-safe relative">
+            
+            <!-- Closed Overlay -->
+            <div id="closed-overlay" class="hidden absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex justify-center items-center rounded-b-3xl">
+                <span class="bg-gray-900 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg flex items-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> 오늘 하루 마감됨
+                </span>
+            </div>
+
+            <!-- Weekly Mini Calendar -->
+            <div id="weekly-container" class="flex justify-between items-center px-6 py-3 bg-gray-50 border-b border-gray-100">
+                <!-- Dynamically injected -->
+            </div>
+
+            <!-- Smart Logger Input -->
+            <div class="p-4 bg-white">
+                <div class="flex mb-2 bg-gray-100 rounded-lg p-1 w-48" id="input-type-toggle">
+                    <button onclick="setInputType('intake')" id="btn-type-intake" class="flex-1 py-1.5 text-xs font-bold rounded-md flex justify-center items-center gap-1 transition bg-white text-orange-600 shadow-sm">
+                        <i data-lucide="utensils" class="w-3.5 h-3.5"></i> 섭취
+                    </button>
+                    <button onclick="setInputType('burn')" id="btn-type-burn" class="flex-1 py-1.5 text-xs font-bold rounded-md flex justify-center items-center gap-1 transition text-gray-500">
+                        <i data-lucide="activity" class="w-3.5 h-3.5"></i> 운동
+                    </button>
+                </div>
+                
+                <form id="input-form" class="relative flex items-center bg-gray-50 rounded-2xl border border-gray-200 focus-within:border-gray-900 focus-within:ring-2 focus-within:ring-gray-900/10 transition-all p-1">
+                    <input 
+                        type="text" 
+                        id="main-input"
+                        placeholder="예: 점심 급식 제육볶음 배부르게"
+                        class="w-full bg-transparent border-none px-4 py-3 text-sm focus:outline-none text-gray-800 placeholder-gray-400"
+                        autocomplete="off"
+                    />
+                    <button type="submit" id="submit-btn" disabled class="p-3 mr-1 bg-gray-900 text-white rounded-xl disabled:bg-gray-300 disabled:text-gray-500 hover:bg-gray-800 transition shadow-sm shrink-0 flex items-center justify-center min-w-[48px]">
+                        <i data-lucide="send" id="icon-send" class="w-5 h-5 ml-0.5"></i>
+                        <i data-lucide="loader-2" id="icon-loading" class="w-5 h-5 animate-spin hidden"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modals Container -->
+        <div id="modals">
+            
+            <!-- Settings Modal -->
+            <div id="settings-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-lg">설정 및 API 연동</h3>
+                        <button onclick="closeModal('settings-modal')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x-circle" class="w-5 h-5"></i></button>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Gemini API 키</label>
+                        <input type="password" id="api-key-input" placeholder="API 키 입력" class="w-full border-gray-300 rounded-lg p-3 border focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                        <p class="text-xs text-gray-500 mt-2">API 키가 없으면 '돈까스 500' 등 숫자가 포함된 텍스트로만 즉시 등록이 가능합니다.</p>
+                    </div>
+                    <button onclick="saveSettings()" class="w-full bg-gray-900 text-white rounded-lg py-3 font-medium hover:bg-gray-800 transition">저장하고 닫기</button>
+                </div>
+            </div>
+
+            <!-- Calendar Modal -->
+            <div id="calendar-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl relative">
+                    <button onclick="closeModal('calendar-modal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i data-lucide="x-circle" class="w-6 h-6"></i></button>
+                    
+                    <div class="flex justify-between items-center mb-6 px-2">
+                        <button onclick="changeMonth(-1)" class="p-2 text-gray-600 hover:bg-gray-100 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                        <h3 id="calendar-title" class="font-extrabold text-xl">--년 --월</h3>
+                        <button onclick="changeMonth(1)" class="p-2 text-gray-600 hover:bg-gray-100 rounded-full"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 text-center mb-2">
+                        <div class="text-xs font-bold text-gray-400 pb-2">일</div>
+                        <div class="text-xs font-bold text-gray-400 pb-2">월</div>
+                        <div class="text-xs font-bold text-gray-400 pb-2">화</div>
+                        <div class="text-xs font-bold text-gray-400 pb-2">수</div>
+                        <div class="text-xs font-bold text-gray-400 pb-2">목</div>
+                        <div class="text-xs font-bold text-gray-400 pb-2">금</div>
+                        <div class="text-xs font-bold text-gray-400 pb-2">토</div>
+                    </div>
+                    
+                    <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+                        <!-- Injected dynamically -->
+                    </div>
+                    <p class="text-xs text-gray-400 text-center mt-6">날짜를 클릭하면 해당 일의 기록을 볼 수 있습니다.</p>
+                </div>
+            </div>
+
+            <!-- History Modal -->
+            <div id="history-modal" class="hidden fixed inset-0 bg-black/60 flex flex-col justify-end sm:justify-center items-center z-50 sm:p-4">
+                <div class="bg-white rounded-t-3xl sm:rounded-3xl p-6 w-full max-w-md h-[80vh] sm:h-[600px] shadow-2xl relative flex flex-col">
+                    <div class="flex justify-between items-center mb-4 flex-none">
+                        <div>
+                            <h3 id="history-title" class="font-extrabold text-xl text-gray-900">기록 조회</h3>
+                            <p id="history-subtitle" class="text-sm font-medium text-gray-500">최종 적자: 0 kcal</p>
+                        </div>
+                        <button onclick="closeModal('history-modal')" class="p-2 bg-gray-100 rounded-full text-gray-600"><i data-lucide="x-circle" class="w-5 h-5"></i></button>
+                    </div>
+                    <div id="history-content" class="flex-1 overflow-y-auto space-y-3 pb-4">
+                        <!-- Injected dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daily Modal -->
+            <div id="daily-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl relative overflow-hidden text-center">
+                    <div id="daily-bg-blur" class="absolute -top-20 -left-20 w-40 h-40 rounded-full blur-3xl opacity-20"></div>
+                    
+                    <div class="relative z-10">
+                        <h3 class="font-extrabold text-xl text-gray-900 mb-1">오늘의 다이어트 리포트</h3>
+                        <p id="daily-date" class="text-gray-500 text-sm mb-6"></p>
+                        
+                        <div class="flex justify-center items-center gap-4 mb-6">
+                            <div class="text-right">
+                                <p class="text-xs text-gray-400 font-bold mb-1">총 섭취</p>
+                                <p class="text-lg font-black text-orange-600"><span id="daily-in"></span> <span class="text-xs font-normal">kcal</span></p>
+                            </div>
+                            <div class="w-px h-10 bg-gray-200"></div>
+                            <div class="text-left">
+                                <p class="text-xs text-gray-400 font-bold mb-1">총 소모</p>
+                                <p class="text-lg font-black text-blue-600"><span id="daily-out"></span> <span class="text-xs font-normal">kcal</span></p>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-50 rounded-2xl p-4 mb-6 border border-gray-100">
+                            <p class="text-sm font-bold text-gray-600 mb-2">최종 칼로리 적자</p>
+                            <p id="daily-deficit" class="text-4xl font-black mb-2"></p>
+                            <span id="daily-badge" class="inline-block px-3 py-1 text-xs font-bold rounded-full"></span>
+                        </div>
+
+                        <div class="text-left bg-blue-50 p-4 rounded-xl border border-blue-100 relative mb-6">
+                            <div class="absolute -top-3 -left-2 text-2xl">💬</div>
+                            <p id="daily-feedback" class="text-sm text-blue-900 font-medium leading-relaxed pl-2 pt-1"></p>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button onclick="closeModal('daily-modal')" class="flex-1 bg-gray-200 text-gray-800 rounded-xl py-3.5 font-bold hover:bg-gray-300 transition">
+                                확인
+                            </button>
+                            <button onclick="finishDay()" id="btn-finish-day" class="flex-1 bg-gray-900 text-white rounded-xl py-3.5 font-bold hover:bg-gray-800 transition shadow-lg disabled:opacity-50">
+                                마감하기
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weekly Modal -->
+            <div id="weekly-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 backdrop-blur-md">
+                <div class="bg-gradient-to-b from-blue-900 to-gray-900 rounded-3xl p-6 w-full max-w-sm shadow-2xl text-center text-white relative">
+                    <div class="absolute top-4 right-4 opacity-50"><i data-lucide="calendar" class="w-6 h-6"></i></div>
+                    <h3 class="font-extrabold text-2xl mb-1 pt-4 text-blue-200">이번 주 결산 리포트</h3>
+                    <p class="text-gray-400 text-sm mb-6">이번 주(월~일) 달성 현황</p>
+                    
+                    <div class="flex justify-center items-end gap-2 mb-2">
+                        <span id="weekly-success-count" class="text-6xl font-black text-white">0</span>
+                        <span class="text-xl font-bold text-gray-400 mb-2">/ 7일</span>
+                    </div>
+                    <p class="text-sm text-blue-300 font-medium mb-8">성공 (적자 방어) 달성 일수</p>
+
+                    <div id="weekly-balls" class="flex justify-center gap-1.5 mb-8">
+                        <!-- Injected -->
+                    </div>
+
+                    <div class="bg-white/10 rounded-2xl p-4 mb-6 backdrop-blur-sm border border-white/5">
+                        <p id="weekly-feedback" class="text-[15px] font-semibold leading-relaxed"></p>
+                    </div>
+
+                    <button onclick="closeModal('weekly-modal')" class="w-full bg-white text-gray-900 rounded-xl py-4 font-extrabold hover:bg-gray-100 transition shadow-xl">
+                        새로운 한 주 시작하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- Manual Fallback Modal -->
+            <div id="manual-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl">
+                    <h3 class="font-bold text-lg mb-2">수동 칼로리 입력</h3>
+                    
+                    <div id="manual-error-container" class="hidden mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg flex items-start gap-2 border border-red-100">
+                        <i data-lucide="alert-circle" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                        <span id="manual-error-text" class="leading-relaxed break-keep"></span>
+                    </div>
+
+                    <p class="text-sm text-gray-600 mb-4">
+                        <b id="manual-target-text">""</b>의 칼로리를 직접 입력해주세요.
+                    </p>
+                    <form id="manual-form">
+                        <input type="number" id="manual-cal-input" placeholder="칼로리 (kcal)" required class="w-full border-gray-300 rounded-lg p-3 border mb-4 focus:ring-2 focus:ring-blue-500 outline-none" />
+                        <div class="flex gap-2">
+                            <button type="button" onclick="closeModal('manual-modal')" class="flex-1 py-3 bg-gray-200 rounded-lg font-medium">취소</button>
+                            <button type="submit" class="flex-1 py-3 bg-blue-600 text-white rounded-lg font-medium">등록</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Constants
+        const BMR = 1600;
+        const WORKDAY_ACTIVE = 650;
+        const WEEKEND_ACTIVE = 325;
+        const GOAL_DEFICIT = 500;
+
+        // Utilities
+        const getTodayStr = () => {
+            const today = new Date();
+            return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        };
+
+        const getDayOfWeek = (dateStr) => {
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            return days[new Date(dateStr).getDay()];
+        };
+
+        const getStatus = (deficit) => {
+            if (deficit >= 500) return 'optimal';
+            if (deficit >= 0) return 'stable';
+            return 'warning';
+        };
+
+        // State Management
+        let state = {
+            apiKey: localStorage.getItem('pm_apiKey') || '',
+            currentDate: localStorage.getItem('pm_currentDate') || getTodayStr(),
+            mode: localStorage.getItem('pm_mode') || 'workday',
+            items: JSON.parse(localStorage.getItem('pm_items')) || [],
+            history: JSON.parse(localStorage.getItem('pm_history')) || {},
+            closedDays: JSON.parse(localStorage.getItem('pm_closedDays')) || [],
+            inputType: 'intake',
+            isLoading: false,
+            calendarMonth: new Date(),
+            editingItemId: null,
+            fallbackData: null
+        };
+
+        // Save State & Auto Sync History
+        const saveState = () => {
+            localStorage.setItem('pm_apiKey', state.apiKey);
+            localStorage.setItem('pm_mode', state.mode);
+            localStorage.setItem('pm_items', JSON.stringify(state.items));
+            localStorage.setItem('pm_history', JSON.stringify(state.history));
+            localStorage.setItem('pm_closedDays', JSON.stringify(state.closedDays));
+        };
+
+        const syncHistory = () => {
+            const stats = calculateStats();
+            const isClosed = state.closedDays.includes(state.currentDate);
+            if (state.items.length > 0 || isClosed) {
+                state.history[state.currentDate] = {
+                    deficit: stats.netDeficit,
+                    status: stats.currentStatus,
+                    totalIntake: stats.totalIntake,
+                    totalBurn: stats.totalBurn,
+                    items: [...state.items]
+                };
+                saveState();
+            }
+        };
+
+        const calculateStats = () => {
+            const baseBurn = BMR + (state.mode === 'workday' ? WORKDAY_ACTIVE : WEEKEND_ACTIVE);
+            const totalIntake = state.items.filter(i => i.type === 'intake').reduce((acc, curr) => acc + curr.calories, 0);
+            const extraBurn = state.items.filter(i => i.type === 'burn').reduce((acc, curr) => acc + curr.calories, 0);
+            const totalBurn = baseBurn + extraBurn;
+            const netDeficit = totalBurn - totalIntake;
+            const currentStatus = getStatus(netDeficit);
+            const recommendedDinner = (totalBurn - GOAL_DEFICIT) - totalIntake;
+            
+            return { baseBurn, extraBurn, totalIntake, totalBurn, netDeficit, currentStatus, recommendedDinner };
+        };
+
+        // DOM Elements setup
+        const DOM = {
+            apiIndicator: document.getElementById('api-indicator'),
+            headerDate: document.getElementById('header-date'),
+            btnWorkday: document.getElementById('btn-mode-workday'),
+            btnWeekend: document.getElementById('btn-mode-weekend'),
+            metricDeficit: document.getElementById('metric-deficit'),
+            balanceBarFill: document.getElementById('balance-bar-fill'),
+            metricIn: document.getElementById('metric-in'),
+            metricOut: document.getElementById('metric-out'),
+            metricOutDetail: document.getElementById('metric-out-detail'),
+            guideCallout: document.getElementById('guide-callout'),
+            guideText: document.getElementById('guide-text'),
+            timelineCount: document.getElementById('timeline-count'),
+            timelineContainer: document.getElementById('timeline-container'),
+            timelineBottom: document.getElementById('timeline-bottom'),
+            btnTypeIntake: document.getElementById('btn-type-intake'),
+            btnTypeBurn: document.getElementById('btn-type-burn'),
+            inputForm: document.getElementById('input-form'),
+            mainInput: document.getElementById('main-input'),
+            submitBtn: document.getElementById('submit-btn'),
+            iconSend: document.getElementById('icon-send'),
+            iconLoading: document.getElementById('icon-loading'),
+            weeklyContainer: document.getElementById('weekly-container'),
+            closedOverlay: document.getElementById('closed-overlay')
+        };
+
+        const renderUI = () => {
+            const stats = calculateStats();
+            const isClosed = state.closedDays.includes(state.currentDate);
+
+            // 1. Header & Indicator
+            DOM.headerDate.textContent = `${state.currentDate.split('-')[1]}월 ${state.currentDate.split('-')[2]}일 (${getDayOfWeek(state.currentDate)})`;
+            DOM.apiIndicator.className = `w-2 h-2 rounded-full shadow-sm ${state.apiKey ? 'bg-green-500' : 'bg-orange-400'}`;
+            DOM.apiIndicator.title = state.apiKey ? 'AI API 연동됨' : 'AI API 미연동';
+
+            // 2. Mode
+            if (state.mode === 'workday') {
+                DOM.btnWorkday.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all bg-white shadow-sm text-blue-600";
+                DOM.btnWeekend.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-gray-500";
+            } else {
+                DOM.btnWorkday.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-gray-500";
+                DOM.btnWeekend.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all bg-white shadow-sm text-orange-500";
+            }
+            DOM.btnWorkday.disabled = isClosed;
+            DOM.btnWeekend.disabled = isClosed;
+
+            // 3. Metrics
+            DOM.metricIn.textContent = stats.totalIntake;
+            DOM.metricOut.textContent = stats.totalBurn;
+            DOM.metricOutDetail.textContent = `기본 ${stats.baseBurn} + 운동 ${stats.extraBurn}`;
+            
+            DOM.metricDeficit.className = `text-5xl font-black tracking-tighter flex items-center justify-center gap-2 ${
+                stats.currentStatus === 'optimal' ? 'text-green-500' : stats.currentStatus === 'stable' ? 'text-yellow-500' : 'text-red-500'
+            }`;
+            DOM.metricDeficit.innerHTML = `${stats.netDeficit > 0 ? '+' : ''}${stats.netDeficit} <span class="text-2xl font-bold">kcal</span>`;
+
+            // Balance Bar
+            if (stats.netDeficit > 0) {
+                const w = Math.min(100, (stats.netDeficit / 1500) * 50);
+                DOM.balanceBarFill.className = "h-full bg-green-500 rounded-r-full absolute right-1/2 left-auto transition-all duration-500";
+                DOM.balanceBarFill.style.width = `${w}%`;
+                DOM.balanceBarFill.style.marginLeft = '0';
+            } else {
+                const w = Math.min(100, (Math.abs(stats.netDeficit) / 1500) * 50);
+                DOM.balanceBarFill.className = "h-full bg-red-500 rounded-l-full absolute left-1/2 right-auto transition-all duration-500";
+                DOM.balanceBarFill.style.width = `${w}%`;
+                DOM.balanceBarFill.style.marginLeft = `-${w}%`;
+            }
+
+            // Guidance
+            if (stats.recommendedDinner > 0) {
+                DOM.guideCallout.className = "p-4 rounded-2xl mb-8 flex gap-3 items-start border bg-indigo-50 border-indigo-100 text-indigo-900";
+                DOM.guideCallout.querySelector('i').className = "w-5 h-5 shrink-0 mt-0.5 text-indigo-500";
+                DOM.guideText.innerHTML = `선생님, 오늘 저녁은 <b>${stats.recommendedDinner} kcal 이하</b>로 드시는 것을 추천해요!`;
+            } else {
+                DOM.guideCallout.className = "p-4 rounded-2xl mb-8 flex gap-3 items-start border bg-gray-100 border-gray-200 text-gray-700";
+                DOM.guideCallout.querySelector('i').className = "w-5 h-5 shrink-0 mt-0.5 text-gray-500";
+                DOM.guideText.textContent = `오늘 목표 적자를 이미 달성하거나 초과했습니다! 저녁은 가벼운 단백질/수분 위주로 드세요.`;
+            }
+
+            // 4. Timeline
+            DOM.timelineCount.textContent = state.items.length;
+            if (state.items.length === 0) {
+                DOM.timelineContainer.innerHTML = `
+                    <div class="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                        <p class="text-gray-400 text-sm">아직 기록된 항목이 없습니다.<br/>하단 입력창을 통해 첫 기록을 남겨보세요!</p>
+                    </div>
+                `;
+            } else {
+                let html = '';
+                state.items.forEach(item => {
+                    if (state.editingItemId === item.id) {
+                        html += `
+                        <div class="bg-white border border-gray-100 p-4 rounded-2xl shadow-sm flex items-center gap-2">
+                            <input type="text" id="edit-name-${item.id}" value="${item.name}" class="flex-1 border p-2 rounded bg-gray-50 text-sm outline-none" />
+                            <input type="number" id="edit-cal-${item.id}" value="${item.calories}" class="w-20 border p-2 rounded bg-gray-50 text-sm outline-none" />
+                            <button onclick="saveEdit('${item.id}')" class="text-blue-500 p-2"><i data-lucide="check-circle-2" class="w-5 h-5"></i></button>
+                        </div>
+                        `;
+                    } else {
+                        const iconHtml = item.type === 'intake' 
+                            ? `<div class="p-2 rounded-full shrink-0 bg-orange-100 text-orange-600"><i data-lucide="utensils" class="w-4 h-4"></i></div>`
+                            : `<div class="p-2 rounded-full shrink-0 bg-blue-100 text-blue-600"><i data-lucide="activity" class="w-4 h-4"></i></div>`;
+                        const colorClass = item.type === 'intake' ? 'text-orange-600' : 'text-blue-600';
+                        const sign = item.type === 'intake' ? '+' : '-';
+                        const timeStr = new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                        
+                        let reasoningHtml = '';
+                        if (item.reasoning) {
+                            reasoningHtml = `
+                            <div class="mt-3 bg-gray-50 p-2.5 rounded-lg border border-gray-100 flex items-start gap-2">
+                                <i data-lucide="info" class="w-3.5 h-3.5 text-blue-400 mt-0.5 shrink-0"></i>
+                                <p class="text-xs text-gray-500 leading-relaxed break-keep">${item.reasoning}</p>
+                            </div>`;
+                        }
+
+                        let actionsHtml = '';
+                        if (!isClosed) {
+                            actionsHtml = `
+                            <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                <button onclick="startEditing('${item.id}')" class="p-1 text-gray-400 hover:text-blue-500 transition"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                                <button onclick="deleteItem('${item.id}')" class="p-1 text-gray-400 hover:text-red-500 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                            </div>`;
+                        }
+
+                        html += `
+                        <div class="bg-white border border-gray-100 p-4 rounded-2xl shadow-sm flex flex-col group hover:border-gray-200 transition">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    ${iconHtml}
+                                    <div>
+                                        <p class="font-semibold text-gray-800 break-keep">${item.name}</p>
+                                        <p class="text-xs text-gray-400">${timeStr}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <div class="font-bold text-lg ${colorClass}">
+                                        ${sign}${item.calories} <span class="text-xs font-normal text-gray-500">kcal</span>
+                                    </div>
+                                    ${actionsHtml}
+                                </div>
+                            </div>
+                            ${reasoningHtml}
+                        </div>
+                        `;
+                    }
+                });
+                DOM.timelineContainer.innerHTML = html;
+            }
+
+            // 5. Input Controls
+            if (state.inputType === 'intake') {
+                DOM.btnTypeIntake.className = "flex-1 py-1.5 text-xs font-bold rounded-md flex justify-center items-center gap-1 transition bg-white text-orange-600 shadow-sm";
+                DOM.btnTypeBurn.className = "flex-1 py-1.5 text-xs font-bold rounded-md flex justify-center items-center gap-1 transition text-gray-500";
+                DOM.mainInput.placeholder = "예: 점심 급식 제육볶음 배부르게";
+            } else {
+                DOM.btnTypeIntake.className = "flex-1 py-1.5 text-xs font-bold rounded-md flex justify-center items-center gap-1 transition text-gray-500";
+                DOM.btnTypeBurn.className = "flex-1 py-1.5 text-xs font-bold rounded-md flex justify-center items-center gap-1 transition bg-white text-blue-600 shadow-sm";
+                DOM.mainInput.placeholder = "예: 러닝 300kcal 또는 운동장 10바퀴";
+            }
+
+            if (isClosed) {
+                DOM.closedOverlay.classList.remove('hidden');
+                DOM.mainInput.disabled = true;
+                DOM.submitBtn.disabled = true;
+            } else {
+                DOM.closedOverlay.classList.add('hidden');
+                DOM.mainInput.disabled = state.isLoading;
+                DOM.submitBtn.disabled = state.isLoading || !DOM.mainInput.value.trim();
+            }
+
+            if (state.isLoading) {
+                DOM.iconSend.classList.add('hidden');
+                DOM.iconLoading.classList.remove('hidden');
+            } else {
+                DOM.iconSend.classList.remove('hidden');
+                DOM.iconLoading.classList.add('hidden');
+            }
+
+            // 6. Weekly Calendar (Mon-Sun)
+            renderWeeklyBar();
+
+            // Refresh Icons
+            lucide.createIcons();
+            syncHistory();
+        };
+
+        const renderWeeklyBar = () => {
+            const curr = new Date(state.currentDate);
+            let dayOfWeek = curr.getDay(); // 0: Sun, 1: Mon
+            let diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+            
+            const monday = new Date(curr);
+            monday.setDate(curr.getDate() + diffToMonday);
+            
+            let html = '';
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                
+                const dayName = getDayOfWeek(dateStr);
+                const isFuture = dateStr > state.currentDate;
+                const isToday = dateStr === state.currentDate;
+                const dayStatus = state.history[dateStr]?.status || (isToday ? calculateStats().currentStatus : 'none');
+                
+                let bgClass = 'bg-gray-200';
+                if (dayStatus === 'optimal') bgClass = 'bg-green-500';
+                else if (dayStatus === 'stable') bgClass = 'bg-yellow-400';
+                else if (dayStatus === 'warning') bgClass = 'bg-red-500';
+
+                html += `
+                <button 
+                    onclick="openHistory('${dateStr}', ${isFuture})"
+                    class="flex flex-col items-center gap-1 transition ${isFuture ? 'opacity-30' : 'hover:scale-110 cursor-pointer'} ${isToday ? 'cursor-default hover:scale-100' : ''}"
+                >
+                    <span class="text-[10px] font-medium ${isToday ? 'text-black font-bold' : 'text-gray-400'}">${dayName}</span>
+                    <div class="w-2.5 h-2.5 rounded-full ${bgClass}" title="${dateStr}"></div>
+                </button>
+                `;
+            }
+            DOM.weeklyContainer.innerHTML = html;
+        };
+
+        DOM.mainInput.addEventListener('input', () => {
+            DOM.submitBtn.disabled = !DOM.mainInput.value.trim() || state.isLoading || state.closedDays.includes(state.currentDate);
+        });
+
+        const setMode = (mode) => {
+            if (state.closedDays.includes(state.currentDate)) return;
+            state.mode = mode;
+            saveState();
+            renderUI();
+        };
+
+        const setInputType = (type) => {
+            if (state.closedDays.includes(state.currentDate)) return;
+            state.inputType = type;
+            renderUI();
+        };
+
+        const deleteItem = (id) => {
+            state.items = state.items.filter(i => i.id !== id);
+            saveState();
+            renderUI();
+        };
+
+        const startEditing = (id) => {
+            state.editingItemId = id;
+            renderUI();
+        };
+
+        const saveEdit = (id) => {
+            const name = document.getElementById(`edit-name-${id}`).value;
+            const cal = parseInt(document.getElementById(`edit-cal-${id}`).value, 10);
+            if (name.trim() && !isNaN(cal)) {
+                state.items = state.items.map(i => i.id === id ? { ...i, name, calories: cal } : i);
+            }
+            state.editingItemId = null;
+            saveState();
+            renderUI();
+        };
+
+        DOM.inputForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = DOM.mainInput.value.trim();
+            if (!text || state.closedDays.includes(state.currentDate)) return;
+
+            DOM.mainInput.value = '';
+            renderUI(); // disable button
+
+            // 1. Regex check
+            const regexMatch = text.match(/^(.*?)\s*(\d+)\s*(?:kcal|칼로리)?\s*$/i);
+            if (regexMatch && regexMatch[2]) {
+                const name = regexMatch[1].trim() || '기록';
+                const calories = parseInt(regexMatch[2], 10);
+                addItem({ name, calories, type: state.inputType, reasoning: null });
+                return;
+            }
+
+            // 2. AI check
+            if (!state.apiKey) {
+                showManualFallback(text, state.inputType, "API 키가 설정되지 않아 수동 입력으로 전환합니다.");
+                return;
+            }
+
+            state.isLoading = true;
+            renderUI();
+
+            try {
+                const prompt = `
+                    You are a calorie estimation assistant for a Korean elementary school teacher.
+                    Analyze the following text and estimate the calories based on average Korean portions.
+                    The user intended this to be a type of: "${state.inputType}" (intake for food, burn for exercise).
+                    
+                    User text: "${text}"
+                    
+                    Return ONLY a valid JSON object with no markdown formatting.
+                    Format: {
+                        "name": "Short clean name", 
+                        "calories": number, 
+                        "type": "intake" or "burn",
+                        "reasoning": "Brief explanation of how you calculated the calories in Korean (e.g., '시판 오리불고기 100g 250kcal 기준, 400g 적용하여 1000kcal로 산정')"
+                    }
+                `;
+
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${state.apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok || data.error) {
+                    throw new Error(data.error?.message || 'API Request Failed');
+                }
+                
+                const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!resultText) throw new Error('No text returned');
+                
+                const cleanedText = resultText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                const result = JSON.parse(cleanedText);
+
+                if (result && typeof result.calories === 'number') {
+                    addItem({ ...result, type: state.inputType });
+                } else {
+                    throw new Error("올바르지 않은 응답 포맷입니다.");
+                }
+            } catch (error) {
+                const errorMessage = error.message || "";
+                const displayError = errorMessage.includes("API key not valid")
+                    ? "유효하지 않은 API 키입니다. 우측 상단 설정(⚙️)에서 올바른 키로 변경해주세요."
+                    : "AI 분석에 실패했습니다. 올바른 API 키인지 확인해주세요.";
+                
+                showManualFallback(text, state.inputType, `${displayError}`);
+            } finally {
+                state.isLoading = false;
+                renderUI();
+            }
+        });
+
+        const addItem = (itemData) => {
+            state.items.push({ ...itemData, id: Date.now().toString(), timestamp: new Date().toISOString() });
+            saveState();
+            renderUI();
+            setTimeout(() => {
+                DOM.timelineBottom.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        };
+
+        const openModal = (id) => {
+            document.getElementById(id).classList.remove('hidden');
+            if(id === 'settings-modal') {
+                document.getElementById('api-key-input').value = state.apiKey;
+            }
+            if(id === 'calendar-modal') {
+                renderMonthCalendar();
+            }
+        };
+
+        const closeModal = (id) => {
+            document.getElementById(id).classList.add('hidden');
+        };
+
+        const saveSettings = () => {
+            state.apiKey = document.getElementById('api-key-input').value.trim();
+            saveState();
+            closeModal('settings-modal');
+            renderUI();
+        };
+
+        const showManualFallback = (text, type, errorMsg) => {
+            state.fallbackData = { text, type };
+            document.getElementById('manual-target-text').textContent = `"${text}"`;
+            
+            const errBox = document.getElementById('manual-error-container');
+            const errText = document.getElementById('manual-error-text');
+            if (errorMsg) {
+                errBox.classList.remove('hidden');
+                errText.textContent = errorMsg;
+            } else {
+                errBox.classList.add('hidden');
+            }
+            
+            document.getElementById('manual-cal-input').value = '';
+            openModal('manual-modal');
+        };
+
+        document.getElementById('manual-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const cal = parseInt(document.getElementById('manual-cal-input').value, 10);
+            if (!isNaN(cal) && state.fallbackData) {
+                addItem({ name: state.fallbackData.text, calories: cal, type: state.fallbackData.type, reasoning: null });
+                closeModal('manual-modal');
+                state.fallbackData = null;
+            }
+        });
+
+        // Daily Logic
+        const handleOpenDailyModal = () => {
+            syncHistory();
+            const stats = calculateStats();
+            
+            document.getElementById('daily-date').textContent = state.currentDate;
+            document.getElementById('daily-in').textContent = stats.totalIntake;
+            document.getElementById('daily-out').textContent = stats.totalBurn;
+            
+            const defEl = document.getElementById('daily-deficit');
+            defEl.className = `text-4xl font-black mb-2 ${stats.currentStatus === 'optimal' ? 'text-green-500' : stats.currentStatus === 'stable' ? 'text-yellow-500' : 'text-red-500'}`;
+            defEl.innerHTML = `${stats.netDeficit > 0 ? '+' : ''}${stats.netDeficit} <span class="text-xl">kcal</span>`;
+            
+            const badge = document.getElementById('daily-badge');
+            const blur = document.getElementById('daily-bg-blur');
+            if (stats.currentStatus === 'optimal') {
+                badge.className = "inline-block px-3 py-1 text-xs font-bold rounded-full bg-green-100 text-green-700";
+                badge.textContent = '🟢 최상 (감량 가속)';
+                blur.className = "absolute -top-20 -left-20 w-40 h-40 rounded-full blur-3xl opacity-20 bg-green-500";
+            } else if (stats.currentStatus === 'stable') {
+                badge.className = "inline-block px-3 py-1 text-xs font-bold rounded-full bg-yellow-100 text-yellow-700";
+                badge.textContent = '🟡 안정 (완만한 감량)';
+                blur.className = "absolute -top-20 -left-20 w-40 h-40 rounded-full blur-3xl opacity-20 bg-yellow-500";
+            } else {
+                badge.className = "inline-block px-3 py-1 text-xs font-bold rounded-full bg-red-100 text-red-700";
+                badge.textContent = '🔴 주의 (체중 증가 위험)';
+                blur.className = "absolute -top-20 -left-20 w-40 h-40 rounded-full blur-3xl opacity-20 bg-red-500";
+            }
+
+            let feedback = '';
+            if (stats.currentStatus === 'optimal') feedback = `오늘 칼로리 적자 ${stats.netDeficit}kcal 이상 완벽하게 뽑았네! 진짜 고생했다 친구야. 이대로만 가면 목표 달성은 시간문제야! 🚀`;
+            else if (stats.currentStatus === 'stable') feedback = `오늘 적자 ${stats.netDeficit}kcal, 잘 방어했어! 무리하지 않고 꾸준히 하는 게 제일 중요한 거 알지? 내일도 이 페이스 유지하자! 👍`;
+            else feedback = `오늘 무슨 일 있었어? 섭취량이 소모량보다 ${Math.abs(stats.netDeficit)}kcal 더 많네 😅 괜찮아, 내일은 출근해서 조금만 더 움직여보자! 화이팅! 💪`;
+            
+            document.getElementById('daily-feedback').textContent = `"${feedback}"`;
+            
+            const btn = document.getElementById('btn-finish-day');
+            if (state.closedDays.includes(state.currentDate)) {
+                btn.disabled = true;
+                btn.textContent = '마감됨';
+            } else {
+                btn.disabled = false;
+                btn.textContent = '마감하기';
+            }
+
+            openModal('daily-modal');
+        };
+
+        const finishDay = () => {
+            if (!state.closedDays.includes(state.currentDate)) {
+                state.closedDays.push(state.currentDate);
+                syncHistory();
+                saveState();
+                renderUI();
+            }
+            closeModal('daily-modal');
+            
+            const today = new Date(state.currentDate);
+            if (today.getDay() === 0) { // Sunday
+                openWeeklyModal();
+            }
+        };
+
+        const openWeeklyModal = () => {
+            const curr = new Date(state.currentDate);
+            let diffToMonday = curr.getDay() === 0 ? -6 : 1 - curr.getDay();
+            const monday = new Date(curr);
+            monday.setDate(curr.getDate() + diffToMonday);
+            
+            let html = '';
+            let successCount = 0;
+            
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                
+                const status = state.history[dateStr]?.status;
+                const isPastOrToday = dateStr <= state.currentDate;
+                
+                if (isPastOrToday && status !== 'none') {
+                    if (status === 'optimal' || status === 'stable') successCount++;
+                }
+                
+                const bgClass = (status === 'optimal' || status === 'stable') ? 'bg-green-500 text-white' : 'bg-gray-800 text-gray-500 shadow-inner';
+                html += `<div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${bgClass}">${getDayOfWeek(dateStr)}</div>`;
+            }
+            
+            document.getElementById('weekly-success-count').textContent = successCount;
+            document.getElementById('weekly-balls').innerHTML = html;
+            
+            let feedback = "🚨 너 진짜 살 뺄 생각 있냐? 정신개혁이 시급하다. 내일부터 당장 뛴다 실시!";
+            if (successCount === 7) feedback = "💯 완벽 그 자체! 신의 영역에 도달하셨습니다. 치팅밀 한 번 허락할게!";
+            else if (successCount >= 5) feedback = "👏 대단해! 정말 훌륭하게 한 주를 보냈어. 지금 페이스 진짜 좋아!";
+            else if (successCount >= 3) feedback = "🏃‍♂️ 절반의 성공! 다음 주에는 하루이틀만 더 타이트하게 가보자, 화이팅!";
+            else if (successCount >= 1) feedback = "⚠️ 정신 차려 친구야! 이번 주는 아쉬웠지만 다음 주엔 얄짤없다. 빡세게 가자!";
+            
+            document.getElementById('weekly-feedback').textContent = feedback;
+            openModal('weekly-modal');
+        };
+
+        const changeMonth = (dir) => {
+            state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + dir, 1);
+            renderMonthCalendar();
+        };
+
+        const renderMonthCalendar = () => {
+            const year = state.calendarMonth.getFullYear();
+            const month = state.calendarMonth.getMonth();
+            document.getElementById('calendar-title').textContent = `${year}년 ${month + 1}월`;
+            
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstDay = new Date(year, month, 1).getDay(); // 0: Sun
+            
+            let html = '';
+            for(let i = 0; i < firstDay; i++) {
+                html += `<div></div>`;
+            }
+            
+            for(let i = 1; i <= daysInMonth; i++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                const isFuture = dateStr > state.currentDate;
+                const isToday = dateStr === state.currentDate;
+                const dayStatus = state.history[dateStr]?.status;
+                
+                let bgClass = isToday ? 'bg-blue-100 text-blue-700 ring-2 ring-blue-400' : 'bg-gray-50 text-gray-700 hover:bg-gray-200';
+                if (dayStatus === 'optimal') bgClass = 'bg-green-500 text-white';
+                else if (dayStatus === 'stable') bgClass = 'bg-yellow-400 text-white';
+                else if (dayStatus === 'warning') bgClass = 'bg-red-500 text-white';
+
+                html += `
+                <button 
+                    onclick="openHistory('${dateStr}', ${isFuture})"
+                    ${isFuture ? 'disabled' : ''}
+                    class="p-2 flex items-center justify-center transition ${isFuture ? 'opacity-30' : ''}"
+                >
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full text-sm font-bold shadow-sm ${bgClass}">
+                        ${i}
+                    </div>
+                </button>
+                `;
+            }
+            document.getElementById('calendar-grid').innerHTML = html;
+        };
+
+        window.openHistory = (dateStr, isFuture) => {
+            if (isFuture || dateStr === state.currentDate) return;
+            
+            document.getElementById('history-title').textContent = `${dateStr.split('-')[1]}월 ${dateStr.split('-')[2]}일 기록`;
+            const hData = state.history[dateStr];
+            
+            document.getElementById('history-subtitle').textContent = `최종 적자: ${hData && hData.deficit > 0 ? '+' : ''}${hData ? hData.deficit : 0} kcal`;
+            
+            let html = '';
+            if (!hData || !hData.items || hData.items.length === 0) {
+                html = `<p class="text-center text-gray-400 py-10">기록된 항목이 없습니다.</p>`;
+            } else {
+                hData.items.forEach(item => {
+                    const iconHtml = item.type === 'intake' 
+                        ? `<div class="p-2 rounded-full bg-orange-100 text-orange-600"><i data-lucide="utensils" class="w-4 h-4"></i></div>`
+                        : `<div class="p-2 rounded-full bg-blue-100 text-blue-600"><i data-lucide="activity" class="w-4 h-4"></i></div>`;
+                    const colorClass = item.type === 'intake' ? 'text-orange-600' : 'text-blue-600';
+                    const sign = item.type === 'intake' ? '+' : '-';
+                    const timeStr = new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                    
+                    let reasoningHtml = '';
+                    if (item.reasoning) {
+                        reasoningHtml = `
+                        <div class="mt-3 bg-white p-2.5 rounded-lg border border-gray-200 flex items-start gap-2">
+                            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-400 mt-0.5 shrink-0"></i>
+                            <p class="text-xs text-gray-500 leading-relaxed break-keep">${item.reasoning}</p>
+                        </div>`;
+                    }
+
+                    html += `
+                    <div class="bg-gray-50 border border-gray-100 p-4 rounded-2xl flex flex-col">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                ${iconHtml}
+                                <div>
+                                    <p class="font-semibold text-gray-800 break-keep">${item.name}</p>
+                                    <p class="text-xs text-gray-400">${timeStr}</p>
+                                </div>
+                            </div>
+                            <div class="font-bold text-lg ${colorClass}">
+                                ${sign}${item.calories} <span class="text-xs font-normal text-gray-500">kcal</span>
+                            </div>
+                        </div>
+                        ${reasoningHtml}
+                    </div>
+                    `;
+                });
+            }
+            document.getElementById('history-content').innerHTML = html;
+            lucide.createIcons();
+            openModal('history-modal');
+        };
+
+        // Initialize App
+        const checkNewDay = () => {
+            const today = getTodayStr();
+            if (today !== state.currentDate) {
+                syncHistory(); // Save old day
+                state.currentDate = today;
+                state.items = [];
+                saveState();
+                renderUI();
+            }
+        };
+
+        window.onload = () => {
+            checkNewDay();
+            setInterval(checkNewDay, 60000);
+            renderUI();
+        };
+
+    </script>
+</body>
+</html>
